@@ -99,3 +99,30 @@ class LineOOShape(LineShape, EllipseShape):
         self.set_coords(x2 - r, y2 - r, x2 + r, y2 + r)
         EllipseShape.show(self, c, trail, fill_color="#a8d8ff")
         self.set_coords(x1, y1, x2, y2)
+
+
+class CubeShape(RectShape, LineShape):
+    def show(self, c: tk.Canvas, trail: bool = False) -> None:
+        x1, y1, x2, y2 = self.xs1, self.ys1, self.xs2, self.ys2
+        a = abs(x2 - x1)
+        b = abs(y2 - y1)
+        dx = int(a * 0.5)
+        dy = -int(b * 0.5)
+        col = "#1f4e79"
+
+        RectShape.show(self, c, trail, color=col)
+
+        self.set_coords(x1 + dx, y1 + dy, x2 + dx, y2 + dy)
+        RectShape.show(self, c, trail, color=col)
+
+        corners = [
+            (x1 - a, y1 - b),
+            (x1 + a, y1 - b),
+            (x1 + a, y1 + b),
+            (x1 - a, y1 + b),
+        ]
+        for cx, cy in corners:
+            self.set_coords(cx, cy, cx + dx, cy + dy)
+            LineShape.show(self, c, trail, color=col)
+
+        self.set_coords(x1, y1, x2, y2)
