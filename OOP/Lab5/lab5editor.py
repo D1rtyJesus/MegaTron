@@ -127,7 +127,7 @@ class MyEditor:
     def save_csv(self, filepath: str) -> None:
         with open(filepath, "w", encoding="utf-8-sig", newline="") as f:
             writer = csv.writer(f)
-            writer.writerow(["Назва", "x1", "y1", "x2", "y2"])
+            writer.writerow(["Name", "x1", "y1", "x2", "y2"])
             for s in self.pcshape:
                 writer.writerow([s.get_name(), s.xs1, s.ys1, s.xs2, s.ys2])
 
@@ -139,7 +139,7 @@ class MyEditor:
                 if len(row) < 5:
                     continue
                 name = row[0].strip()
-                if name == "Назва" or name not in shapes_map:
+                if name == "Name" or name not in shapes_map:
                     continue
                 if len(loaded) >= N:
                     break
