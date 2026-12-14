@@ -10,9 +10,8 @@ class Object2App:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.pid = os.getpid()
-        self.root.title(f"Object2 — Генератор даних [PID: {self.pid}]")
-        self.root.geometry("410x450+40+340")
-        self.root.configure(bg="#F7F8FA")
+        self.root.title(f"Object2 [PID: {self.pid}]")
+        self.root.geometry("400x430+40+340")
 
         self.points: list[tuple[int, int]] = []
         self.last_clip_text = ""
@@ -24,61 +23,39 @@ class Object2App:
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
 
     def _build_ui(self):
-        top = tk.Frame(self.root, bg="#1E293B", padx=10, pady=8)
-        top.pack(fill=tk.X)
-
         self.lbl_state = tk.Label(
-            top,
-            text="Стан: очікування команди від Lab6",
-            bg="#1E293B",
-            fg="#E2E8F0",
-            font=("Segoe UI", 9, "bold"),
+            self.root,
+            text="Очікування команди від Lab6...",
             anchor="w",
+            padx=8,
+            pady=5,
         )
         self.lbl_state.pack(fill=tk.X)
 
-        mid = tk.Frame(self.root, bg="#F7F8FA", padx=8, pady=8)
-        mid.pack(fill=tk.BOTH, expand=True)
+        mid = tk.Frame(self.root)
+        mid.pack(fill=tk.BOTH, expand=True, padx=6, pady=(0, 6))
 
         cols = ("idx", "x", "y")
         self.tree = ttk.Treeview(mid, columns=cols, show="headings", height=12)
         self.tree.heading("idx", text="№")
-        self.tree.heading("x", text="X")
-        self.tree.heading("y", text="Y")
-        self.tree.column("idx", width=55, anchor=tk.CENTER)
-        self.tree.column("x", width=145, anchor=tk.CENTER)
-        self.tree.column("y", width=145, anchor=tk.CENTER)
-
-        self.tree.tag_configure("odd", background="#FFFFFF")
-        self.tree.tag_configure("even", background="#EEF2F6")
+        self.tree.heading("x", text="x")
+        self.tree.heading("y", text="y")
+        self.tree.column("idx", width=50, anchor=tk.CENTER)
+        self.tree.column("x", width=140, anchor=tk.CENTER)
+        self.tree.column("y", width=140, anchor=tk.CENTER)
 
         sb = ttk.Scrollbar(mid, orient=tk.VERTICAL, command=self.tree.yview)
         self.tree.configure(yscrollcommand=sb.set)
         self.tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         sb.pack(side=tk.RIGHT, fill=tk.Y)
 
-        bot = tk.Frame(self.root, bg="#E2E8F0", padx=10, pady=7)
-        bot.pack(fill=tk.X)
+        bot = tk.Frame(self.root)
+        bot.pack(fill=tk.X, padx=6, pady=(0, 6))
 
-        self.lbl_stats = tk.Label(
-            bot,
-            text="Точок: 0 | Clipboard: порожній",
-            bg="#E2E8F0",
-            fg="#1E293B",
-            font=("Segoe UI", 9),
-            anchor="w",
-        )
+        self.lbl_stats = tk.Label(bot, text="Точок: 0", anchor="w")
         self.lbl_stats.pack(side=tk.LEFT, fill=tk.X, expand=True)
 
-        self.btn_recopy = tk.Button(
-            bot,
-            text="У буфер",
-            bg="#0F766E",
-            fg="white",
-            relief=tk.FLAT,
-            padx=8,
-            command=self._copy_again,
-        )
+        self.btn_recopy = tk.Button(bot, text="Копіювати", command=self._copy_again)
         self.btn_recopy.pack(side=tk.RIGHT)
 
     def _on_ipc_message(self, msg: dict) -> dict:
@@ -117,7 +94,6 @@ class Object2App:
         return {"status": "ERR", "error": f"Unknown cmd: {cmd}"}
 
     def _generate_and_store(self, n: int, x_min: int, x_max: int, y_min: int, y_max: int):
-        self.lbl_state.config(text=f"Стан: генерація {n} точок...")
         self.points = [
             (random.randint(x_min, x_max), random.randint(y_min, y_max))
             for _ in range(n)
@@ -128,8 +104,7 @@ class Object2App:
 
         lines = []
         for i, (x, y) in enumerate(self.points, start=1):
-            tag = "even" if i % 2 == 0 else "odd"
-            self.tree.insert("", tk.END, values=(i, x, y), tags=(tag,))
+            self.tree.insert("", tk.END, values=(i, x, y))
             lines.append(f"{x}\t{y}")
 
         self.last_clip_text = "\n".join(lines)
@@ -137,17 +112,16 @@ class Object2App:
 
         xs = [p[0] for p in self.points]
         ys = [p[1] for p in self.points]
-        avg_y = sum(ys) / len(ys) if ys else 0.0
         self.lbl_stats.config(
-            text=f"Точок: {len(self.points)} | X:[{min(xs)}..{max(xs)}] Y:[{min(ys)}..{max(ys)}] avgY={avg_y:.1f}"
+            text=f"Точок: {len(self.points)} | X:[{min(xs)}..{max(xs)}] Y:[{min(ys)}..{max(ys)}]"
         )
-        self.lbl_state.config(text=f"Стан: записано в Clipboard ({len(self.last_clip_text)} симв.)")
+        self.lbl_state.config(text=f"Дані згенеровано і записано в Clipboard ({len(self.points)} пар)")
         self.root.lift()
 
     def _copy_again(self):
         if self.last_clip_text:
             clipboard_write(self.last_clip_text)
-            self.lbl_state.config(text="Стан: повторно скопійовано в Clipboard")
+            self.lbl_state.config(text="Повторно записано в Clipboard")
 
     def on_close(self):
         self.server.stop()
