@@ -2,6 +2,7 @@ import ctypes
 import json
 import socket
 import threading
+import time
 
 HOST = "127.0.0.1"
 PORT_OBJ2 = 50602
@@ -32,9 +33,17 @@ kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
 kernel32.GlobalUnlock.restype = ctypes.c_bool
 
 
+def _open_clipboard_retry(retries: int = 8, delay: float = 0.04) -> bool:
+    for _ in range(retries):
+        if user32.OpenClipboard(None):
+            return True
+        time.sleep(delay)
+    return False
+
+
 def clipboard_write(text: str) -> None:
     data = text.encode("utf-16-le") + b"\x00\x00"
-    if not user32.OpenClipboard(None):
+    if not _open_clipboard_retry():
         raise OSError("Не вдалося відкрити Clipboard Windows")
     try:
         user32.EmptyClipboard()
@@ -52,7 +61,7 @@ def clipboard_write(text: str) -> None:
 
 
 def clipboard_read() -> str:
-    if not user32.OpenClipboard(None):
+    if not _open_clipboard_retry():
         return ""
     try:
         h_mem = user32.GetClipboardData(CF_UNICODETEXT)

@@ -69,6 +69,14 @@ class ParamsDialog:
         if vals["yMin"] >= vals["yMax"]:
             messagebox.showwarning("Помилка", "yMin має бути меншим за yMax!", parent=self.win)
             return
+        max_unique_x = vals["xMax"] - vals["xMin"] + 1
+        if vals["nPoint"] > max_unique_x:
+            messagebox.showwarning(
+                "Помилка",
+                f"Для графіка y=f(x) кількість точок (nPoint) не може перевищувати кількість цілих X у діапазоні ({max_unique_x})!",
+                parent=self.win,
+            )
+            return
 
         self.result = vals
         self.win.destroy()
@@ -79,6 +87,7 @@ class Lab6App:
         self.root = root
         self.pid = os.getpid()
         self.base_dir = os.path.dirname(os.path.abspath(__file__))
+        self._busy = False
         self.last_params = {
             "nPoint": 15,
             "xMin": -10,
@@ -88,7 +97,7 @@ class Lab6App:
         }
 
         self.root.title(f"Lab6 [PID: {self.pid}]")
-        self.root.geometry("400x250+40+60")
+        self.root.geometry("800x800")
 
         self._create_menu()
         self._build_ui()
@@ -138,10 +147,14 @@ class Lab6App:
         self.root.after(0, append)
 
     def on_run_dialog(self):
+        if self._busy:
+            self._log("Попередній розрахунок ще виконується...")
+            return
         dlg = ParamsDialog(self.root, self.last_params)
         if dlg.result is None:
             return
         self.last_params = dlg.result
+        self._busy = True
         threading.Thread(target=self._run_pipeline, args=(dict(dlg.result),), daemon=True).start()
 
     def _ensure_process(self, name: str, script_name: str, port: int) -> bool:
@@ -165,31 +178,34 @@ class Lab6App:
         return False
 
     def _run_pipeline(self, params: dict[str, int]):
-        if not self._ensure_process("Object2", "object2.py", PORT_OBJ2):
-            return
+        try:
+            if not self._ensure_process("Object2", "object2.py", PORT_OBJ2):
+                return
 
-        self._log(
-            f"-> Object2: GENERATE n={params['nPoint']}, "
-            f"x=[{params['xMin']}..{params['xMax']}], y=[{params['yMin']}..{params['yMax']}]"
-        )
-        msg = {"cmd": "GENERATE", **params}
-        resp2 = send_msg(PORT_OBJ2, msg, timeout=5.0)
-        if not resp2 or resp2.get("status") != "OK":
-            self._log(f"Помилка Object2: {resp2}")
-            return
-        self._log(f"<- Object2 OK (згенеровано {resp2.get('count')} пар, записано в Clipboard)")
+            self._log(
+                f"-> Object2: GENERATE n={params['nPoint']}, "
+                f"x=[{params['xMin']}..{params['xMax']}], y=[{params['yMin']}..{params['yMax']}]"
+            )
+            msg = {"cmd": "GENERATE", **params}
+            resp2 = send_msg(PORT_OBJ2, msg, timeout=5.0)
+            if not resp2 or resp2.get("status") != "OK":
+                self._log(f"Error Object2: {resp2}")
+                return
+            self._log(f"Object2 OK (згенеровано {resp2.get('count')} пар, записано в Clipboard)")
 
-        if not self._ensure_process("Object3", "object3.py", PORT_OBJ3):
-            return
+            if not self._ensure_process("Object3", "object3.py", PORT_OBJ3):
+                return
 
-        self._log("-> Object3: PLOT (читання з Clipboard)")
-        resp3 = send_msg(PORT_OBJ3, {"cmd": "PLOT"}, timeout=5.0)
-        if not resp3 or resp3.get("status") != "OK":
-            self._log(f"Помилка Object3: {resp3}")
-            return
-        self._log(f"<- Object3 OK (побудовано графік по {resp3.get('count')} точках)")
+            self._log("-> Object3: PLOT (читання з Clipboard)")
+            resp3 = send_msg(PORT_OBJ3, {"cmd": "PLOT"}, timeout=5.0)
+            if not resp3 or resp3.get("status") != "OK":
+                self._log(f"Error Object3: {resp3}")
+                return
+            self._log(f"Object3 OK (побудовано графік по {resp3.get('count')} точках)")
 
-        self.root.after(0, self.root.focus_force)
+            self.root.after(0, self.root.focus_force)
+        finally:
+            self._busy = False
 
     def dialog_info(self):
         messagebox.showinfo(

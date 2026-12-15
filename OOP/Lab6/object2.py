@@ -32,6 +32,15 @@ class Object2App:
         )
         self.lbl_state.pack(fill=tk.X)
 
+        bot = tk.Frame(self.root)
+        bot.pack(side=tk.BOTTOM, fill=tk.X, padx=6, pady=(0, 6))
+
+        self.lbl_stats = tk.Label(bot, text="Точок: 0", anchor="w")
+        self.lbl_stats.pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+        self.btn_recopy = tk.Button(bot, text="Копіювати", command=self._copy_again)
+        self.btn_recopy.pack(side=tk.RIGHT)
+
         mid = tk.Frame(self.root)
         mid.pack(fill=tk.BOTH, expand=True, padx=6, pady=(0, 6))
 
@@ -48,15 +57,6 @@ class Object2App:
         self.tree.configure(yscrollcommand=sb.set)
         self.tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         sb.pack(side=tk.RIGHT, fill=tk.Y)
-
-        bot = tk.Frame(self.root)
-        bot.pack(fill=tk.X, padx=6, pady=(0, 6))
-
-        self.lbl_stats = tk.Label(bot, text="Точок: 0", anchor="w")
-        self.lbl_stats.pack(side=tk.LEFT, fill=tk.X, expand=True)
-
-        self.btn_recopy = tk.Button(bot, text="Копіювати", command=self._copy_again)
-        self.btn_recopy.pack(side=tk.RIGHT)
 
     def _on_ipc_message(self, msg: dict) -> dict:
         cmd = msg.get("cmd", "")
@@ -94,10 +94,12 @@ class Object2App:
         return {"status": "ERR", "error": f"Unknown cmd: {cmd}"}
 
     def _generate_and_store(self, n: int, x_min: int, x_max: int, y_min: int, y_max: int):
-        self.points = [
-            (random.randint(x_min, x_max), random.randint(y_min, y_max))
-            for _ in range(n)
-        ]
+        span = x_max - x_min + 1
+        if n <= span:
+            xs_gen = random.sample(range(x_min, x_max + 1), n)
+        else:
+            xs_gen = [random.randint(x_min, x_max) for _ in range(n)]
+        self.points = [(x, random.randint(y_min, y_max)) for x in xs_gen]
 
         for row_id in self.tree.get_children():
             self.tree.delete(row_id)
@@ -116,6 +118,7 @@ class Object2App:
             text=f"Точок: {len(self.points)} | X:[{min(xs)}..{max(xs)}] Y:[{min(ys)}..{max(ys)}]"
         )
         self.lbl_state.config(text=f"Дані згенеровано і записано в Clipboard ({len(self.points)} пар)")
+        self.root.deiconify()
         self.root.lift()
 
     def _copy_again(self):

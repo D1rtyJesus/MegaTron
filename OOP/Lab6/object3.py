@@ -21,19 +21,19 @@ class Object3App:
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
 
     def _build_ui(self):
-        self.canvas = tk.Canvas(self.root, bg="white")
-        self.canvas.pack(fill=tk.BOTH, expand=True, padx=6, pady=6)
-        self.canvas.bind("<Configure>", lambda e: self._draw_plot())
-        self.canvas.bind("<Motion>", self._on_mouse_move)
-
         bot = tk.Frame(self.root)
-        bot.pack(fill=tk.X, padx=6, pady=(0, 6))
+        bot.pack(side=tk.BOTTOM, fill=tk.X, padx=6, pady=(0, 6))
 
         self.lbl_info = tk.Label(bot, text="Очікування даних із Clipboard...", anchor="w")
         self.lbl_info.pack(side=tk.LEFT, fill=tk.X, expand=True)
 
         self.lbl_hover = tk.Label(bot, text="", anchor="e")
         self.lbl_hover.pack(side=tk.RIGHT)
+
+        self.canvas = tk.Canvas(self.root, bg="white")
+        self.canvas.pack(fill=tk.BOTH, expand=True, padx=6, pady=6)
+        self.canvas.bind("<Configure>", lambda e: self._draw_plot())
+        self.canvas.bind("<Motion>", self._on_mouse_move)
 
     def _on_ipc_message(self, msg: dict) -> dict:
         cmd = msg.get("cmd", "")
@@ -75,10 +75,11 @@ class Object3App:
                 except ValueError:
                     continue
 
-        pts.sort(key=lambda p: p[0])
+        pts.sort(key=lambda p: (p[0], p[1]))
         self.points = pts
         self._draw_plot()
         self.lbl_info.config(text=f"Графік y = f(x) | Точок з Clipboard: {len(self.points)}")
+        self.root.deiconify()
         self.root.lift()
 
     def _draw_plot(self):
@@ -95,7 +96,7 @@ class Object3App:
             c.create_text(w // 2, h // 2, text="Немає даних для графіка", fill="gray")
             return
 
-        pad_l, pad_r, pad_t, pad_b = 60, 30, 30, 50
+        pad_l, pad_r, pad_t, pad_b = 65, 38, 36, 50
         pw = w - pad_l - pad_r
         ph = h - pad_t - pad_b
 
@@ -111,6 +112,9 @@ class Object3App:
             y_min -= 1
             y_max += 1
 
+        def fmt_tick(val: float) -> str:
+            return str(int(round(val))) if abs(val - round(val)) < 1e-6 else f"{val:.1f}"
+
         def to_sx(val: float) -> float:
             return pad_l + (val - x_min) / (x_max - x_min) * pw
 
@@ -124,21 +128,21 @@ class Object3App:
             xv = x_min + frac * (x_max - x_min)
             c.create_line(gx, pad_t, gx, pad_t + ph, fill="#e5e5e5")
             c.create_line(gx, pad_t + ph - 4, gx, pad_t + ph + 4, fill="black")
-            c.create_text(gx, pad_t + ph + 16, text=f"{xv:.1f}", font=("Segoe UI", 8))
+            c.create_text(gx, pad_t + ph + 16, text=fmt_tick(xv), font=("Segoe UI", 8))
 
             gy = pad_t + ph - frac * ph
             yv = y_min + frac * (y_max - y_min)
             c.create_line(pad_l, gy, pad_l + pw, gy, fill="#e5e5e5")
             c.create_line(pad_l - 4, gy, pad_l + 4, gy, fill="black")
-            c.create_text(pad_l - 10, gy, text=f"{yv:.1f}", anchor="e", font=("Segoe UI", 8))
+            c.create_text(pad_l - 10, gy, text=fmt_tick(yv), anchor="e", font=("Segoe UI", 8))
 
         axis_y = to_sy(0) if y_min <= 0 <= y_max else pad_t + ph
         axis_x = to_sx(0) if x_min <= 0 <= x_max else pad_l
 
         c.create_line(pad_l, axis_y, pad_l + pw + 12, axis_y, fill="black", width=2, arrow=tk.LAST)
         c.create_line(axis_x, pad_t + ph, axis_x, pad_t - 12, fill="black", width=2, arrow=tk.LAST)
-        c.create_text(pad_l + pw + 18, axis_y, text="X", font=("Segoe UI", 9, "bold"))
-        c.create_text(axis_x, pad_t - 20, text="Y", font=("Segoe UI", 9, "bold"))
+        c.create_text(pad_l + pw + 22, axis_y, text="X", font=("Segoe UI", 9, "bold"))
+        c.create_text(axis_x, pad_t - 22, text="Y", font=("Segoe UI", 9, "bold"))
 
         c.create_rectangle(pad_l, pad_t, pad_l + pw, pad_t + ph, outline="#999999")
 
@@ -151,8 +155,9 @@ class Object3App:
         if len(coords) >= 4:
             c.create_line(*coords, fill="#1f4e79", width=2)
 
+        r = 3 if len(self.points) > 40 else 4
         for sx, sy, _, _ in self.screen_pts:
-            c.create_oval(sx - 4, sy - 4, sx + 4, sy + 4, fill="orange", outline="black", width=1)
+            c.create_oval(sx - r, sy - r, sx + r, sy + r, fill="orange", outline="black", width=1)
 
     def _on_mouse_move(self, event):
         best = None
